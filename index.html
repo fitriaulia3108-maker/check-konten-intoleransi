@@ -72,9 +72,9 @@
         .topbar {
             background: rgba(255, 255, 255, 0.92); backdrop-filter: blur(14px);
             border: 2px solid var(--g-200); border-radius: 24px;
-            padding: 11px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+            padding: 11px 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px;
             box-shadow: 0 12px 30px rgba(6, 78, 59, 0.12);
-            position: sticky; top: 10px; z-index: 30;
+            position: sticky; top: 10px; z-index: 30; flex-wrap: wrap;
         }
         .brand { display: flex; align-items: center; gap: 11px; min-width: 0; }
         .brand-logo {
@@ -98,11 +98,11 @@
         }
         .brand-sub { margin: 2px 0 0; font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-        .desktop-nav { display: none; align-items: center; gap: 6px; flex-wrap: wrap; }
+        .desktop-nav { display: none; align-items: center; gap: 5px; flex-wrap: wrap; }
         .d-nav-btn {
             border: 1.5px solid var(--g-200); background: var(--g-50); color: var(--g-900);
-            font-weight: 800; font-size: 12px; padding: 8px 12px; border-radius: 999px;
-            cursor: pointer; transition: all 0.18s cubic-bezier(.34,1.56,.64,1);
+            font-weight: 800; font-size: 11.5px; padding: 7px 11px; border-radius: 999px;
+            cursor: pointer; transition: all 0.18s cubic-bezier(.34,1.56,.64,1); white-space: nowrap;
         }
         .d-nav-btn:hover { transform: translateY(-2px) scale(1.03); background: var(--g-100); }
         .d-nav-btn.active {
@@ -111,11 +111,17 @@
             box-shadow: 0 8px 18px rgba(4, 120, 87, 0.32);
         }
 
+        .top-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
         .btn-guide {
             border: 2px solid var(--g-400); background: #fff; color: var(--g-900);
-            font-weight: 800; font-size: 12px; padding: 8px 13px; border-radius: 999px; cursor: pointer;
-            animation: wiggleBtn 5s ease-in-out infinite;
+            font-weight: 800; font-size: 11.5px; padding: 8px 12px; border-radius: 999px; cursor: pointer;
+            white-space: nowrap;
         }
+        .btn-guide.music-on {
+            background: linear-gradient(135deg, var(--g-900), var(--g-600));
+            color: #fff; border-color: transparent;
+        }
+        #btn-open-guide { animation: wiggleBtn 5s ease-in-out infinite; }
         @keyframes wiggleBtn {
             0%, 92%, 100% { transform: rotate(0deg); }
             95% { transform: rotate(-4deg); }
@@ -379,7 +385,10 @@
             </div>
         </div>
         <nav class="desktop-nav" id="desktop-nav" aria-label="Menu Utama"></nav>
-        <button type="button" class="btn-guide" id="btn-open-guide">⚡ Panduan</button>
+        <div class="top-actions">
+            <button type="button" class="btn-guide" id="btn-music">🎵 Musik: OFF</button>
+            <button type="button" class="btn-guide" id="btn-open-guide">⚡ Panduan</button>
+        </div>
     </header>
 
     <section class="hero">
@@ -899,6 +908,50 @@
         sel("#sug-title").value = ""; sel("#sug-desc").value = ""; sel("#sug-url").value = "";
         renderRefs(); msgEl.textContent = "Usulan tersimpan di browser ini.";
     });
+
+    // Musik pengiring ambient lokal (Web Audio API, tanpa file eksternal)
+    let audioCtx = null;
+    let musicTimer = null;
+    let musicOn = false;
+
+    function playAmbientChord() {
+        if (!audioCtx || !musicOn) return;
+        const notes = [261.63, 329.63, 392.00, 493.88];
+        const now = audioCtx.currentTime;
+        notes.forEach((freq, i) => {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = "sine";
+            osc.frequency.setValueAtTime(freq, now + i * 0.12);
+            gain.gain.setValueAtTime(0.0001, now + i * 0.12);
+            gain.gain.exponentialRampToValueAtTime(0.018, now + i * 0.12 + 0.6);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + 4.2);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now + i * 0.12);
+            osc.stop(now + 4.4);
+        });
+    }
+
+    const btnMusic = sel("#btn-music");
+    if (btnMusic) {
+        btnMusic.addEventListener("click", async () => {
+            if (!audioCtx) {
+                const Ctx = window.AudioContext || window.webkitAudioContext;
+                if (!Ctx) return;
+                audioCtx = new Ctx();
+            }
+            if (audioCtx.state === "suspended") await audioCtx.resume();
+            musicOn = !musicOn;
+            btnMusic.textContent = musicOn ? "🎶 Musik: ON" : "🎵 Musik: OFF";
+            btnMusic.classList.toggle("music-on", musicOn);
+            clearInterval(musicTimer);
+            if (musicOn) {
+                playAmbientChord();
+                musicTimer = setInterval(playAmbientChord, 4500);
+            }
+        });
+    }
 })();
 </script>
 </body>
